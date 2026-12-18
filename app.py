@@ -32,16 +32,25 @@ next_id = 13
 def switch_mode(new_mode):
     if new_mode in ("player", "host"):
         session["mode"] = new_mode
-    return redirect(url_for("index"))
+    return redirect(request.referrer or url_for("index"))
 
 
 @app.route("/")
 def index():
     mode = session.get("mode", "player")
+    tab = request.args.get("tab", "all")
     query = request.args.get("q", "").strip().lower()
     game_filter = request.args.get("game", "").strip()
 
-    filtered = tournaments
+    registered_ids = session.get("registered_ids", [])
+    hosted_ids = session.get("hosted_ids", [])
+
+    if tab == "my":
+        my_ids = registered_ids if mode == "player" else hosted_ids
+        filtered = [t for t in tournaments if t["id"] in my_ids]
+    else:
+        filtered = tournaments
+
     if game_filter in ALLOWED_GAMES:
         filtered = [t for t in filtered if t["game"] == game_filter]
     if query:
@@ -50,6 +59,8 @@ def index():
             if query in t["title"].lower() or query in t["game"].lower()
         ]
 
+    my_count = len([t for t in tournaments if t["id"] in (registered_ids if mode == "player" else hosted_ids)])
+
     return render_template(
         "index.html",
         tournaments=filtered,
@@ -57,6 +68,9 @@ def index():
         query=query,
         selected_game=game_filter,
         mode=mode,
+        tab=tab,
+        my_count=my_count,
+        registered_ids=registered_ids,
     )
 
 
@@ -71,8 +85,9 @@ def create():
         game = ALLOWED_GAMES[0]
 
     slots = max(2, int(request.form["slots"]))
+    new_id = next_id
     tournaments.insert(0, {
-        "id": next_id,
+        "id": new_id,
         "title": request.form["title"].strip(),
         "game": game,
         "prize": request.form["prize"].strip(),
@@ -81,18 +96,26 @@ def create():
         "status": "Open",
     })
     next_id += 1
-    return redirect(url_for("index"))
+
+    hosted_ids = session.get("hosted_ids", [])
+    hosted_ids.append(new_id)
+    session["hosted_ids"] = hosted_ids
+
+    return redirect(request.referrer or url_for("index"))
 
 
 @app.route("/register/<int:tid>", methods=["POST"])
 def register(tid):
+    registered_ids = session.get("registered_ids", [])
     for t in tournaments:
-        if t["id"] == tid and t["registered"] < t["slots"]:
+        if t["id"] == tid and t["registered"] < t["slots"] and tid not in registered_ids:
             t["registered"] += 1
             if t["registered"] == t["slots"]:
                 t["status"] = "Full"
+            registered_ids.append(tid)
+            session["registered_ids"] = registered_ids
             break
-    return redirect(url_for("index"))
+    return redirect(request.referrer or url_for("index"))
 
 
 @app.route("/delete/<int:tid>", methods=["POST"])
@@ -102,7 +125,9 @@ def delete(tid):
         return redirect(url_for("index"))
 
     tournaments = [t for t in tournaments if t["id"] != tid]
-    return redirect(url_for("index"))
+    session["hosted_ids"] = [i for i in session.get("hosted_ids", []) if i != tid]
+    session["registered_ids"] = [i for i in session.get("registered_ids", []) if i != tid]
+    return redirect(request.referrer or url_for("index"))
 
 
 if __name__ == "__main__":
