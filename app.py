@@ -1,3 +1,4 @@
+import secrets
 import sqlite3
 from flask import Flask, abort, g, jsonify, request, send_file, session
 from werkzeug.security import check_password_hash, generate_password_hash  # installed with Flask
@@ -83,6 +84,23 @@ def register():
           generate_password_hash(pw, method="pbkdf2"), d["role"])
     except sqlite3.IntegrityError:
         need(False, "Username taken")
+    return jsonify(ok=True)
+
+@app.post("/enter")
+def enter():
+    """Passwordless entry for demos: pick a name and role; the account is created on first use."""
+    d = data()
+    name = d.get("username", "").strip()[:30]
+    need(name, "Pick a name")
+    u = one("select * from users where username=?", name)
+    if not u:
+        need(d.get("role") in ("player", "hoster"), "Pick player or hoster")
+        q("insert into users(username,pw,role) values(?,?,?)", name,
+          generate_password_hash(secrets.token_hex(8), method="pbkdf2"), d["role"])
+        u = one("select * from users where username=?", name)
+    need(u["role"] != "admin" and not u["banned"], "That name isn't available", 403)
+    session.clear()
+    session["uid"] = u["id"]
     return jsonify(ok=True)
 
 @app.post("/login")
