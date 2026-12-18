@@ -1,7 +1,7 @@
-
-from flask import Flask, render_template, request, redirect, url_for
+from flask import Flask, render_template, request, redirect, url_for, session
 
 app = Flask(__name__)
+app.secret_key = "nexus-arena-hackathon-key"
 
 ALLOWED_GAMES = [
     "PUBG Mobile",
@@ -28,8 +28,16 @@ tournaments = [
 next_id = 13
 
 
+@app.route("/mode/<new_mode>", methods=["POST"])
+def switch_mode(new_mode):
+    if new_mode in ("player", "host"):
+        session["mode"] = new_mode
+    return redirect(url_for("index"))
+
+
 @app.route("/")
 def index():
+    mode = session.get("mode", "player")
     query = request.args.get("q", "").strip().lower()
     game_filter = request.args.get("game", "").strip()
 
@@ -48,12 +56,16 @@ def index():
         games=ALLOWED_GAMES,
         query=query,
         selected_game=game_filter,
+        mode=mode,
     )
 
 
 @app.route("/create", methods=["POST"])
 def create():
     global next_id
+    if session.get("mode") != "host":
+        return redirect(url_for("index"))
+
     game = request.form["game"]
     if game not in ALLOWED_GAMES:
         game = ALLOWED_GAMES[0]
@@ -86,6 +98,9 @@ def register(tid):
 @app.route("/delete/<int:tid>", methods=["POST"])
 def delete(tid):
     global tournaments
+    if session.get("mode") != "host":
+        return redirect(url_for("index"))
+
     tournaments = [t for t in tournaments if t["id"] != tid]
     return redirect(url_for("index"))
 
