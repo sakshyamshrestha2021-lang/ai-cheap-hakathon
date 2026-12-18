@@ -8,32 +8,50 @@
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
 
-  <!-- Navbar -->
   <nav class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-10">
     <div class="max-w-6xl mx-auto px-4 py-4 flex flex-wrap gap-4 items-center justify-between">
-      <a href="/" class="text-xl font-bold tracking-wider text-blue-400">
-        NEXUS <span class="text-white">ARENA</span>
-      </a>
+      <div class="flex items-center gap-4">
+        <a href="/" class="text-xl font-bold tracking-wider text-blue-400">
+          NEXUS <span class="text-white">ARENA</span>
+        </a>
+
+        <div class="flex bg-slate-800 rounded-lg p-1 text-xs font-semibold">
+          <form method="POST" action="/mode/player">
+            <button type="submit" class="px-3 py-1 rounded-md transition {% if mode == 'player' %}bg-blue-600 text-white{% else %}text-slate-400 hover:text-white{% endif %}">
+              Player Mode
+            </button>
+          </form>
+          <form method="POST" action="/mode/host">
+            <button type="submit" class="px-3 py-1 rounded-md transition {% if mode == 'host' %}bg-blue-600 text-white{% else %}text-slate-400 hover:text-white{% endif %}">
+              Host Mode
+            </button>
+          </form>
+        </div>
+      </div>
+
       <form method="GET" action="/" class="flex flex-wrap gap-2">
         <select name="game"
           class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-blue-500">
           <option value="">All 4 Games</option>
           {% for g in games %}
-          <option value="{{ g }}" {{ 'selected' if selected_game == g }}>{{ g }}</option>
+          <option value="{{ g }}"{% if selected_game == g %} selected{% endif %}>{{ g }}</option>
           {% endfor %}
         </select>
         <input type="text" name="q" value="{{ query }}" placeholder="Search event..."
           class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-blue-500" />
-        <button class="bg-blue-600 hover:bg-blue-500 px-4 py-1.5 rounded-lg text-sm font-medium">Filter</button>
+        <button type="submit" class="bg-blue-600 hover:bg-blue-500 px-4 py-1.5 rounded-lg text-sm font-medium">Filter</button>
       </form>
     </div>
   </nav>
 
   <main class="max-w-6xl mx-auto px-4 py-8 space-y-8">
 
-    <!-- Create Tournament Form -->
-    <section class="bg-slate-900 border border-slate-800 rounded-xl p-5">
-      <h2 class="text-lg font-semibold mb-3 text-blue-400">Host New Tournament</h2>
+    {% if mode == 'host' %}
+    <section class="bg-slate-900 border border-blue-500/40 rounded-xl p-5">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-lg font-semibold text-blue-400">Host New Tournament</h2>
+        <span class="text-xs px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300">Host Controls Active</span>
+      </div>
       <form method="POST" action="/create" class="grid grid-cols-1 md:grid-cols-5 gap-3">
         <input name="title" required placeholder="Tournament Title"
           class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
@@ -47,53 +65,74 @@
           class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
         <input name="slots" type="number" min="2" required placeholder="Max Slots"
           class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
-        <button class="bg-blue-600 hover:bg-blue-500 rounded-lg py-2 text-sm font-semibold">+ Create</button>
+        <button type="submit" class="bg-blue-600 hover:bg-blue-500 rounded-lg py-2 text-sm font-semibold">+ Create</button>
       </form>
     </section>
+    {% endif %}
 
-    <!-- Tournament Grid -->
     <section>
       <div class="flex items-center justify-between mb-4">
         <h2 class="text-xl font-bold">Active Tournaments ({{ tournaments|length }})</h2>
+        <span class="text-xs text-slate-400 uppercase tracking-wider">
+          Viewing as: <strong class="text-blue-400">{{ mode }}</strong>
+        </span>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {% for t in tournaments %}
+        {% set pct = ((t.registered / t.slots * 100) | round(0) | int) if t.slots > 0 else 0 %}
         <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col justify-between hover:border-blue-500/60 transition">
           <div>
             <div class="flex justify-between items-start gap-2">
               <span class="text-xs font-semibold uppercase tracking-wide text-blue-400">{{ t.game }}</span>
-              <span class="text-xs px-2 py-0.5 rounded-full {{ 'bg-emerald-500/20 text-emerald-400' if t.status == 'Open' else 'bg-rose-500/20 text-rose-400' }}">
-                {{ t.status }}
-              </span>
+              {% if t.status == 'Open' %}
+              <span class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400">Open</span>
+              {% else %}
+              <span class="text-xs px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-400">Full</span>
+              {% endif %}
             </div>
             <h3 class="text-lg font-bold mt-2">{{ t.title }}</h3>
             <p class="text-sm text-slate-400 mt-1">Prize Pool: <span class="text-slate-100 font-medium">{{ t.prize }}</span></p>
             <p class="text-sm text-slate-400">Slots: <span class="text-slate-100 font-medium">{{ t.registered }} / {{ t.slots }}</span></p>
             <div class="w-full bg-slate-800 rounded-full h-2 mt-3 overflow-hidden">
-              <div class="bg-blue-500 h-2 rounded-full" style="width: {{ (t.registered / t.slots * 100) | round(0) }}%;"></div>
+              <div class="bg-blue-500 h-2 rounded-full" data-pct="{{ pct }}"></div>
             </div>
           </div>
 
           <div class="flex gap-2 mt-5">
+            {% if mode == 'player' %}
             <form method="POST" action="/register/{{ t.id }}" class="flex-1">
-              <button {{ 'disabled' if t.status == 'Full' }}
-                class="w-full py-2 rounded-lg text-sm font-semibold {{ 'bg-blue-600 hover:bg-blue-500' if t.status == 'Open' else 'bg-slate-800 text-slate-500 cursor-not-allowed' }}">
-                {{ 'Register Team' if t.status == 'Open' else 'Full' }}
+              {% if t.status == 'Open' %}
+              <button type="submit" class="w-full py-2 rounded-lg text-sm font-semibold bg-blue-600 hover:bg-blue-500">
+                Register Team
+              </button>
+              {% else %}
+              <button type="submit" disabled class="w-full py-2 rounded-lg text-sm font-semibold bg-slate-800 text-slate-500 cursor-not-allowed">
+                Full
+              </button>
+              {% endif %}
+            </form>
+            {% else %}
+            <form method="POST" action="/delete/{{ t.id }}" class="flex-1">
+              <button type="submit" class="w-full py-2 rounded-lg text-sm font-semibold bg-slate-800 hover:bg-rose-600/80 text-slate-300 hover:text-white transition">
+                Delete Tournament
               </button>
             </form>
-            <form method="POST" action="/delete/{{ t.id }}">
-              <button class="px-3 py-2 rounded-lg text-sm bg-slate-800 hover:bg-rose-600/80 text-slate-300 hover:text-white transition">
-                Delete
-              </button>
-            </form>
+            {% endif %}
           </div>
         </div>
         {% else %}
-        <p class="text-slate-400 col-span-3">No tournaments found.</p>
+        <p class="text-slate-400 col-span-full">No tournaments found.</p>
         {% endfor %}
       </div>
     </section>
 
   </main>
+
+  <script>
+    document.querySelectorAll("[data-pct]").forEach((el) => {
+      const val = Math.max(0, Math.min(100, Number(el.dataset.pct) || 0));
+      el.style.width = `${val}%`;
+    });
+  </script>
 </body>
 </html>
