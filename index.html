@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="en">
 <head>
@@ -20,7 +19,10 @@ p{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
-<nav><strong>Arena</strong><a href="#">Tournaments</a><a href="#feed">Feed</a><a href="#me">Profile</a><a href="#mod">Moderation</a><a href="#login">Log in</a></nav>
+<nav><strong>Arena</strong><a href="#">Tournaments</a><a href="#feed">Feed</a><a href="#me">Profile</a><a href="#mod">Moderation</a>
+<form id="enter" style="margin-left:auto"><input name="username" placeholder="Your name" aria-label="Your name" required>
+<select name="role" aria-label="Role"><option value="player">Player</option><option value="hoster">Hoster</option></select>
+<button>Enter</button></form></nav>
 <main id="view"></main>
 <div id="msg" role="status"></div>
 <script>
@@ -47,15 +49,9 @@ const input = (name, label, value = '', attrs = 'type="text"') =>
 const select = (name, label, options) =>
   `<label>${label}<select name="${name}">${options.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`;
 const button = (path, text) => `<button type="button" data-post="${path}">${text}</button>`;
-const me = () => store.getItem('token') ? api('/me').catch(() => null) : null;
+const me = () => api('/me').catch(() => null);
 
 const pages = {
-  login: () => `<h1>Log in or sign up</h1><form class="stack" data-api="/login">
-    ${input('username', 'Username', '', 'required')}
-    ${input('password', 'Password (8+ characters)', '', 'type="password" minlength="8" required')}
-    ${select('role', 'Role (sign up only)', [['player', 'Player'], ['hoster', 'Hoster']])}
-    <button>Log in</button> <button data-path="/register">Sign up</button></form>`,
-
   async '' () {
     const u = await me(), list = await api('/tournaments');
     const host = u?.role !== 'hoster' ? '' : `<details class="card"><summary>Host a tournament</summary>
@@ -138,7 +134,7 @@ async function render() {
     const html = await (pages[name] || pages[''])(id);
     if (hash === location.hash.slice(1)) view.innerHTML = html;
   } catch (e) {
-    view.innerHTML = `<p>${esc(e.message)}. <a href="#login">Log in</a></p>`;
+    view.innerHTML = `<p>${esc(e.message)}. Enter a name and role at the top to continue.</p>`;
   }
 }
 
@@ -150,7 +146,7 @@ view.addEventListener('submit', async e => {
   try {
     let res = await api(path, form.dataset.method || 'POST', body);
     if (path === '/register') res = await api('/login', 'POST', body);
-    if (res.token) { store.setItem('token', res.token); location.hash = 'me'; }
+    if (path === '/login' || path === '/register') location.hash = 'me';
     else { say('Done'); render(); }
   } catch (err) { say(err.message); }
 });
@@ -160,6 +156,15 @@ view.addEventListener('click', async e => {
   if (!path) return;
   try { await api(path, 'POST', {}); say('Done'); render(); }
   catch (err) { say(err.message); }
+});
+
+document.getElementById('enter').addEventListener('submit', async e => {
+  e.preventDefault();
+  try {
+    await api('/enter', 'POST', Object.fromEntries(new FormData(e.target)));
+    location.hash = 'me';
+    render();
+  } catch (err) { say(err.message); }
 });
 
 addEventListener('hashchange', render);
