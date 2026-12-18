@@ -10,7 +10,7 @@
 
   <nav class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-10">
     <div class="max-w-6xl mx-auto px-4 py-4 flex flex-wrap gap-4 items-center justify-between">
-      <div class="flex items-center gap-4">
+      <div class="flex flex-wrap items-center gap-4">
         <a href="/" class="text-xl font-bold tracking-wider text-blue-400">
           NEXUS <span class="text-white">ARENA</span>
         </a>
@@ -27,9 +27,21 @@
             </button>
           </form>
         </div>
+
+        <div class="flex gap-1 text-sm font-medium">
+          <a href="/?tab=all"
+            class="px-3 py-1.5 rounded-lg transition {% if tab != 'my' %}bg-slate-800 text-white{% else %}text-slate-400 hover:text-white{% endif %}">
+            All Tournaments
+          </a>
+          <a href="/?tab=my"
+            class="px-3 py-1.5 rounded-lg transition {% if tab == 'my' %}bg-slate-800 text-blue-400{% else %}text-slate-400 hover:text-white{% endif %}">
+            {% if mode == 'player' %}My Joined{% else %}My Hosted{% endif %} ({{ my_count }})
+          </a>
+        </div>
       </div>
 
       <form method="GET" action="/" class="flex flex-wrap gap-2">
+        <input type="hidden" name="tab" value="{{ tab }}" />
         <select name="game"
           class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-blue-500">
           <option value="">All 4 Games</option>
@@ -72,11 +84,19 @@
 
     <section>
       <div class="flex items-center justify-between mb-4">
-        <h2 class="text-xl font-bold">Active Tournaments ({{ tournaments|length }})</h2>
+        <h2 class="text-xl font-bold">
+          {% if tab == 'my' %}
+            {% if mode == 'player' %}My Joined Tournaments{% else %}My Hosted Tournaments{% endif %}
+          {% else %}
+            Active Tournaments
+          {% endif %}
+          ({{ tournaments|length }})
+        </h2>
         <span class="text-xs text-slate-400 uppercase tracking-wider">
           Viewing as: <strong class="text-blue-400">{{ mode }}</strong>
         </span>
       </div>
+
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {% for t in tournaments %}
         {% set pct = ((t.registered / t.slots * 100) | round(0) | int) if t.slots > 0 else 0 %}
@@ -101,7 +121,11 @@
           <div class="flex gap-2 mt-5">
             {% if mode == 'player' %}
             <form method="POST" action="/register/{{ t.id }}" class="flex-1">
-              {% if t.status == 'Open' %}
+              {% if t.id in registered_ids %}
+              <button type="button" disabled class="w-full py-2 rounded-lg text-sm font-semibold bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 cursor-default">
+                Joined
+              </button>
+              {% elif t.status == 'Open' %}
               <button type="submit" class="w-full py-2 rounded-lg text-sm font-semibold bg-blue-600 hover:bg-blue-500">
                 Register Team
               </button>
@@ -121,7 +145,15 @@
           </div>
         </div>
         {% else %}
-        <p class="text-slate-400 col-span-full">No tournaments found.</p>
+        <div class="col-span-full bg-slate-900 border border-slate-800 rounded-xl p-8 text-center">
+          <p class="text-slate-400">
+            {% if tab == 'my' %}
+              {% if mode == 'player' %}You haven't joined any tournaments yet.{% else %}You haven't hosted any tournaments yet.{% endif %}
+            {% else %}
+              No tournaments found.
+            {% endif %}
+          </p>
+        </div>
         {% endfor %}
       </div>
     </section>
